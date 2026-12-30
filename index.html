@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>健身计时与训练记录</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #151e32;
+      --card-2: #1e293b;
+      --border: #2a374f;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #10b981;
+      --primary-dim: rgba(16, 185, 129, 0.15);
+      --accent: #06b6d4;
+      --accent-dim: rgba(6, 182, 212, 0.15);
+      --warn: #f59e0b;
+      --warn-dim: rgba(245, 158, 11, 0.15);
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 135px;
+      line-height: 1.4;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(11, 17, 32, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+
+    .topbar-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .timer-box { display: flex; flex-direction: column; }
+    .timer-label { font-size: 11px; color: var(--muted); letter-spacing: 0.5px; }
+    .timer-value {
+      font-size: 26px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      line-height: 1.1;
+    }
+    .timer-value.running { color: var(--primary); }
+    .timer-value.paused { color: var(--warn); }
+
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s, opacity 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-primary { background: var(--primary); color: #052e16; }
+    .btn-warn { background: var(--warn); color: #451a03; }
+    .btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    .container { max-width: 680px; margin: 0 auto; padding: 14px 14px 20px; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: var(--card);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 9px 4px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--card-2);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+
+    .progress-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .progress-title { font-weight: 700; color: var(--text); }
+    .progress-stat { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .progress-bar-bg { height: 7px; background: var(--card-2); border-radius: 99px; overflow: hidden; }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--primary));
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+
+    .sub-tools {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 99px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .ex-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 14px;
+      transition: border-color 0.2s;
+    }
+
+    .ex-card.all-done {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.05), var(--card));
+    }
+
+    .ex-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .ex-title-wrap { flex: 1; }
+    .ex-index { font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; margin-bottom: 2px; }
+    .ex-name { font-size: 16px; font-weight: 700; color: var(--text); }
+
+    .ex-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      background: rgba(255,255,255,0.03);
+      padding: 7px 10px;
+      border-radius: 8px;
+      border-left: 3px solid var(--accent);
+    }
+
+    .variant-switch {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--card-2);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .variant-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .variant-btn.active {
+      background: var(--accent-dim);
+      color: #67e8f9;
+      font-weight: 600;
+    }
+
+    .ex-progress-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 99px;
+      background: var(--card-2);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .ex-card.all-done .ex-progress-badge { background: var(--primary-dim); color: #6ee7b7; }
+
+    .set-list { display: flex; flex-direction: column; gap: 7px; }
+
+    .set-row {
+      display: grid;
+      grid-template-columns: 48px 1fr 1fr 52px 70px;
+      gap: 6px;
+      align-items: center;
+      background: var(--card-2);
+      padding: 7px 8px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .set-row.done {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .set-tag {
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      padding: 5px 2px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+    }
+
+    .set-tag.warmup { background: var(--warn-dim); color: #fcd34d; }
+
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0 5px;
+      height: 36px;
+    }
+
+    /* 16px 防止 iPhone Safari 点击输入框自动放大页面 */
+    .input-wrap input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 600;
+      text-align: center;
+      outline: none;
+      padding: 0;
+    }
+
+    .input-unit { font-size: 11px; color: var(--muted); margin-left: 1px; white-space: nowrap; }
+    .rest-pill { font-size: 11px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+
+    .check-btn {
+      height: 36px;
+      border: none;
+      border-radius: 8px;
+      background: #2d3b55;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .set-row.done .check-btn { background: var(--primary); color: #052e16; }
+
+    .rest-dock {
+      position: fixed;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 24px);
+      max-width: 656px;
+      background: #17253b;
+      border: 1px solid var(--accent);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      border-radius: 16px;
+      padding: 12px 14px;
+      z-index: 60;
+      display: none;
+    }
+
+    .rest-dock.visible { display: block; animation: slideUp 0.2s ease; }
+    .rest-dock.finished {
+      border-color: var(--primary);
+      background: #0d2b22;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes slideUp {
+      from { transform: translate(-50%, 20px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+    }
+
+    .rest-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .rest-info { display: flex; flex-direction: column; }
+    .rest-title { font-size: 12px; color: #67e8f9; font-weight: 600; }
+    .rest-dock.finished .rest-title { color: #6ee7b7; }
+    .rest-next { font-size: 13px; color: var(--text); font-weight: 600; margin-top: 2px; }
+    .rest-clock { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; }
+    .rest-controls { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; }
+
+    .history-toolbar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .history-tip { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .history-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .history-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .history-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .history-title { font-weight: 700; font-size: 15px; }
+    .history-meta { font-size: 12px; color: var(--primary); font-weight: 600; }
+    .history-log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: pre-wrap;
+      background: var(--bg);
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+    .modal h3 { margin: 0 0 8px; font-size: 18px; }
+    .modal p { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+    .summary-textarea {
+      width: 100%;
+      height: 210px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 14px;
+      line-height: 1.5;
+      resize: none;
+      margin-bottom: 12px;
+    }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+    @media (max-width: 400px) {
+      .set-row { grid-template-columns: 42px 1fr 1fr 46px 62px; gap: 4px; padding: 6px; }
+      .timer-value { font-size: 22px; }
+      .btn { padding: 8px 10px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="timer-box">
+        <span class="timer-label" id="workoutStatusLabel">准备开始训练</span>
+        <span class="timer-value" id="totalTimer">00:00:00</span>
+      </div>
+      <div class="top-actions">
+        <button class="btn btn-primary" id="startPauseBtn" onclick="toggleWorkout()">开始训练</button>
+        <button class="btn btn-ghost" id="finishBtn" onclick="openFinishModal()" style="display:none;">完成</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="chest" onclick="switchTab('chest')">练胸日</button>
+      <button class="tab-btn" data-tab="legs" onclick="switchTab('legs')">练腿日</button>
+      <button class="tab-btn" data-tab="back" onclick="switchTab('back')">练背日</button>
+      <button class="tab-btn" data-tab="history" onclick="switchTab('history')">历史记录</button>
+    </div>
+
+    <div id="workoutView">
+      <div class="progress-card">
+        <div class="progress-header">
+          <span class="progress-title" id="planTitle">练胸日（护肩高质量版）</span>
+          <span class="progress-stat" id="progressStat">第 1 / 5 个动作 · 0 / 20 组</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressFill"></div>
+        </div>
+        <div class="sub-tools">
+          <button class="toggle-pill" id="soundToggleBtn" onclick="toggleSound()">🔔 提示音：开</button>
+          <button class="toggle-pill" onclick="resetCurrentPlan()">↺ 重置本课组数</button>
+        </div>
+      </div>
+
+      <div id="exerciseList"></div>
+    </div>
+
+    <div id="historyView" style="display:none;">
+      <div class="history-toolbar">
+        <div class="history-tip">
+          📱 <strong>iPhone 保存说明</strong>：记录默认保存在 Safari 本地缓存中；点击下方「导出备份」可直接下载 <code>.json</code> 文件存进你的 iPhone「文件 App」，随时导入恢复不怕丢。
+        </div>
+        <div class="history-actions">
+          <button class="btn btn-primary btn-sm" onclick="exportBackup()">⬇ 导出备份文件</button>
+          <button class="btn btn-ghost btn-sm" onclick="triggerImport()">⬆ 导入恢复</button>
+          <button class="btn btn-danger btn-sm" onclick="clearHistory()">清空历史</button>
+          <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;" onchange="handleImportFile(event)" />
+        </div>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </main>
+
+  <div class="rest-dock" id="restDock">
+    <div class="rest-top">
+      <div class="rest-info">
+        <span class="rest-title" id="restTitle">组间休息倒计时</span>
+        <span class="rest-next" id="restNextLabel">下一组准备中...</span>
+      </div>
+      <div class="rest-clock" id="restClock">00:00</div>
+    </div>
+    <div class="rest-controls">
+      <button class="btn btn-ghost btn-sm" onclick="adjustRest(-15)">-15秒</button>
+      <button class="btn btn-ghost btn-sm" onclick="adjustRest(15)">+15秒</button>
+      <button class="btn btn-primary btn-sm" id="skipRestBtn" onclick="stopRest()">跳过 / 开始下一组</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="finishModal">
+    <div class="modal">
+      <h3>🎉 本次训练完成！</h3>
+      <p id="finishSummaryText">总用时 00:00，已完成 0 组。你可以直接复制下方日志保存：</p>
+      <textarea class="summary-textarea" id="logOutput" readonly></textarea>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeFinishModal()">继续练</button>
+        <button class="btn btn-ghost" onclick="copyLog()">📋 一键复制日志</button>
+        <button class="btn btn-primary" onclick="saveAndReset()">保存并重置课表</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_PLANS = {
+      chest: {
+        title: "练胸日（护肩高质量版）",
+        exercises: [
+          {
+            id: "chest_1",
+            selectedVariant: 0,
+            variants: [
+              {
+                name: "1. 史密斯平板卧推",
+                note: "凳子放正：杠铃落点在乳头下缘、挺胸沉肩、肘部内收45°~60°。重量按单边片/总片自行微调。",
+                sets: [
+                  { type: "warmup", label: "热1", weight: "10/边", reps: "12", rest: 40, done: false },
+                  { type: "warmup", label: "热2", weight: "12.5/边", reps: "6", rest: 50, done: false },
+                  { type: "warmup", label: "热3", weight: "15/边", reps: "3", rest: 105, done: false },
+                  { type: "work", label: "组1", weight: "15/边", reps: "10", rest: 120, done: false },
+                  { type: "work", label: "组2", weight: "15/边", reps: "10", rest: 120, done: false },
+                  { type: "work", label: "组3", weight: "15/边", reps: "10", rest: 120, done: false },
+                  { type: "work", label: "组4", weight: "15/边", reps: "10", rest: 60, done: false }
+                ]
+              },
+              {
+                name: "1. 杠铃平板卧推",
+                note: "严格阶梯热身！挺胸沉肩，双脚踩实地面，留1~2次余力不盲目跳50kg。",
+                sets: [
+                  { type: "warmup", label: "热1", weight: "20", reps: "12", rest: 40, done: false },
+                  { type: "warmup", label: "热2", weight: "30", reps: "6", rest: 50, done: false },
+                  { type: "warmup", label: "热3", weight: "40", reps: "3", rest: 105, done: false },
+                  { type: "work", label: "组1", weight: "45", reps: "8", rest: 120, done: false },
+                  { type: "work", label: "组2", weight: "45", reps: "8", rest: 120, done: false },
+                  { type: "work", label: "组3", weight: "45", reps: "8", rest: 120, done: false },
+                  { type: "work", label: "组4", weight: "45", reps: "8", rest: 60, done: false }
+                ]
+              }
+            ]
+          },
+          {
+            id: "chest_2",
+            name: "2. 哑铃上斜卧推（30°）",
+            note: "凳子调30°左右即可（不要太陡），感受上胸拉伸与夹紧。",
+            sets: [
+              { type: "work", label: "组1", weight: "14", reps: "10", rest: 90, done: false },
+              { type: "work", label: "组2", weight: "14", reps: "9", rest: 90, done: false },
+              { type: "work", label: "组3", weight: "14", reps: "8", rest: 60, done: false }
+            ]
+          },
+          {
+            id: "chest_3",
+            selectedVariant: 0,
+            variants: [
+              {
+                name: "3. 坐姿推下胸",
+                note: "护肩细节：下放时大臂与身体平齐即可，不要往后拉太深，先稳在45kg确保右肩零不适。",
+                sets: [
+                  { type: "work", label: "组1", weight: "45", reps: "12", rest: 90, done: false },
+                  { type: "work", label: "组2", weight: "45", reps: "12", rest: 90, done: false },
+                  { type: "work", label: "组3", weight: "45", reps: "12", rest: 60, done: false }
+                ]
+              },
+              {
+                name: "3. 蝴蝶机 / 绳索夹胸",
+                note: "和推下胸交替轮换！大臂带动往中间抱拢挤胸肌，不耸肩。",
+                sets: [
+                  { type: "work", label: "组1", weight: "15", reps: "12", rest: 75, done: false },
+                  { type: "work", label: "组2", weight: "15", reps: "12", rest: 75, done: false },
+                  { type: "work", label: "组3", weight: "15", reps: "12", rest: 60, done: false }
+                ]
+              }
+            ]
+          },
+          {
+            id: "chest_4",
+            name: "4. 坐姿哑铃侧平举（肩中束）",
+            note: "你最有发力感的动作！沉肩不要耸，最后一组可接2kg→空手递减把中束烧透。",
+            sets: [
+              { type: "work", label: "组1", weight: "4", reps: "15", rest: 60, done: false },
+              { type: "work", label: "组2", weight: "4", reps: "15", rest: 60, done: false },
+              { type: "work", label: "组3", weight: "4", reps: "15", rest: 60, done: false },
+              { type: "work", label: "组4", weight: "4", reps: "15", rest: 60, done: false }
+            ]
+          },
+          {
+            id: "chest_5",
+            name: "5. 龙门架绳索三头下压",
+            note: "替代伤手肘的颈后臂屈伸！大臂夹紧身体两侧，只动小臂。",
+            sets: [
+              { type: "work", label: "组1", weight: "25", reps: "12", rest: 75, done: false },
+              { type: "work", label: "组2", weight: "25", reps: "12", rest: 75, done: false },
+              { type: "work", label: "组3", weight: "25", reps: "12", rest: 0, done: false }
+            ]
+          }
+        ]
+      },
+
+      legs: {
+        title: "练腿日（护膝科学排序版）",
+        exercises: [
+          {
+            id: "leg_1",
+            name: "1. 坐姿蹬伸",
+            note: "热身完休60秒进正式组；脚掌踩稳，下放时臀部不离靠背，推起膝盖不完全锁死。",
+            sets: [
+              { type: "warmup", label: "热1", weight: "70", reps: "15", rest: 60, done: false },
+              { type: "work", label: "组1", weight: "80", reps: "13", rest: 120, done: false },
+              { type: "work", label: "组2", weight: "80", reps: "13", rest: 120, done: false },
+              { type: "work", label: "组3", weight: "80", reps: "13", rest: 120, done: false },
+              { type: "work", label: "组4", weight: "80", reps: "13", rest: 60, done: false }
+            ]
+          },
+          {
+            id: "leg_2",
+            name: "2. 保加利亚蹲",
+            note: "重心略微前倾更多刺激臀大肌，或直立更多刺激股四头肌。",
+            sets: [
+              { type: "work", label: "组1", weight: "12", reps: "12", rest: 120, done: false },
+              { type: "work", label: "组2", weight: "12", reps: "12", rest: 120, done: false },
+              { type: "work", label: "组3", weight: "12", reps: "12", rest: 120, done: false },
+              { type: "work", label: "组4", weight: "12", reps: "12", rest: 60, done: false }
+            ]
+          },
+          {
+            id: "leg_3",
+            name: "3. 坐姿腿弯举（大腿后侧）",
+            note: "趁后侧满血先做，同时让前侧股四头肌休息回血；觉得40kg借力可稳在35kg找感受。",
+            sets: [
+              { type: "work", label: "组1", weight: "35", reps: "12", rest: 90, done: false },
+              { type: "work", label: "组2", weight: "35", reps: "12", rest: 90, done: false },
+              { type: "work", label: "组3", weight: "35", reps: "12", rest: 90, done: false },
+              { type: "work", label: "组4", weight: "35", reps: "12", rest: 60, done: false }
+            ]
+          },
+          {
+            id: "leg_4",
+            name: "4. 坐姿腿内收（大腿内侧）",
+            note: "插在弯举和屈伸中间，顺便给膝关节留出休息缓冲时间！控制回放不要靠惯性弹回。",
+            sets: [
+              { type: "work", label: "组1", weight: "45", reps: "12", rest: 90, done: false },
+              { type: "work", label: "组2", weight: "45", reps: "12", rest: 90, done: false },
+              { type: "work", label: "组3", weight: "45", reps: "12", rest: 90, done: false },
+              { type: "work", label: "组4", weight: "45", reps: "12", rest: 60, done: false }
+            ]
+          },
+          {
+            id: "leg_5",
+            name: "5. 坐姿腿屈伸（大腿前侧）",
+            note: "前侧已充分恢复，最后4组顶峰停顿1秒彻底榨干股四头肌！",
+            sets: [
+              { type: "work", label: "组1", weight: "40", reps: "12", rest: 90, done: false },
+              { type: "work", label: "组2", weight: "40", reps: "12", rest: 90, done: false },
+              { type: "work", label: "组3", weight: "40", reps: "12", rest: 90, done: false },
+              { type: "work", label: "组4", weight: "40", reps: "12", rest: 0, done: false }
+            ]
+          }
+        ]
+      },
+
+      back: {
+        title: "练背日（55分钟高效版）",
+        exercises: [
+          {
+            id: "back_1",
+            name: "1. 对握高位下拉",
+            note: "热身不力竭，沉肩找背阔肌发力；正式组4组稳满12~15次再升52.5kg（或插销挂2.5kg片）。建议戴助力带。",
+            sets: [
+              { type: "warmup", label: "热1", weight: "20", reps: "12", rest: 40, done: false },
+              { type: "warmup", label: "热2", weight: "30", reps: "6", rest: 50, done: false },
+              { type: "warmup", label: "热3", weight: "37.5", reps: "3", rest: 105, done: false },
+              { type: "work", label: "组1", weight: "45", reps: "10", rest: 120, done: false },
+              { type: "work", label: "组2", weight: "45", reps: "10", rest: 120, done: false },
+              { type: "work", label: "组3", weight: "45", reps: "10", rest: 120, done: false },
+              { type: "work", label: "组4", weight: "45", reps: "10", rest: 60, done: false }
+            ]
+          },
+          {
+            id: "back_2",
+            selectedVariant: 0,
+            variants: [
+              {
+                name: "2. 坐姿窄距划船",
+                note: "稳满3组×12~15次再跳37.5kg。第3组后休息60秒换下个器械。",
+                sets: [
+                  { type: "warmup", label: "热1", weight: "20", reps: "6", rest: 45, done: false },
+                  { type: "work", label: "组1", weight: "30", reps: "10", rest: 120, done: false },
+                  { type: "work", label: "组2", weight: "30", reps: "10", rest: 120, done: false },
+                  { type: "work", label: "组3", weight: "30", reps: "10", rest: 60, done: false }
+                ]
+              },
+              {
+                name: "2. 俯身胸垫窄距划船",
+                note: "稳满3组×10~12次加到25kg。",
+                sets: [
+                  { type: "warmup", label: "热1", weight: "12.5", reps: "6", rest: 45, done: false },
+                  { type: "work", label: "组1", weight: "22.5", reps: "10", rest: 120, done: false },
+                  { type: "work", label: "组2", weight: "22.5", reps: "10", rest: 120, done: false },
+                  { type: "work", label: "组3", weight: "22.5", reps: "10", rest: 60, done: false }
+                ]
+              }
+            ]
+          },
+          {
+            id: "back_3",
+            selectedVariant: 0,
+            variants: [
+              {
+                name: "3. 宽距坐姿划船",
+                note: "主攻中上背/菱形肌：手肘微外展45°~60°拉向胸口下缘，挤压肩胛骨。若累可降20kg。",
+                sets: [
+                  { type: "work", label: "组1", weight: "25", reps: "12", rest: 90, done: false },
+                  { type: "work", label: "组2", weight: "25", reps: "12", rest: 90, done: false },
+                  { type: "work", label: "组3", weight: "25", reps: "12", rest: 60, done: false }
+                ]
+              },
+              {
+                name: "3. 胸垫宽距T杆划船",
+                note: "主攻中上背/菱形肌，挤压肩胛骨中间。",
+                sets: [
+                  { type: "work", label: "组1", weight: "17.5", reps: "12", rest: 90, done: false },
+                  { type: "work", label: "组2", weight: "17.5", reps: "12", rest: 90, done: false },
+                  { type: "work", label: "组3", weight: "17.5", reps: "12", rest: 60, done: false }
+                ]
+              }
+            ]
+          },
+          {
+            id: "back_4",
+            name: "4. 反手高位下拉",
+            note: "补容量/拉满泵感：可选25kg×12~15次或30kg×10~12次，下放充分拉伸、慢控下拉。",
+            sets: [
+              { type: "work", label: "组1", weight: "25", reps: "15", rest: 65, done: false },
+              { type: "work", label: "组2", weight: "25", reps: "15", rest: 65, done: false },
+              { type: "work", label: "组3", weight: "25", reps: "15", rest: 60, done: false }
+            ]
+          },
+          {
+            id: "back_5",
+            name: "5. 绳索面拉",
+            note: "护肩与体态修复：拉向额头停顿1秒，不要靠身体后仰借力（也可降20kg慢控）。",
+            sets: [
+              { type: "work", label: "组1", weight: "25", reps: "12", rest: 65, done: false },
+              { type: "work", label: "组2", weight: "25", reps: "12", rest: 65, done: false },
+              { type: "work", label: "组3", weight: "25", reps: "12", rest: 60, done: false }
+            ]
+          },
+          {
+            id: "back_6",
+            name: "6. 龙门架坐姿二头弯举",
+            note: "第3组若掉到7个以下可降20kg拉完10~12次，或做25→20kg递减收尾。",
+            sets: [
+              { type: "warmup", label: "热1", weight: "15", reps: "6", rest: 30, done: false },
+              { type: "work", label: "组1", weight: "25", reps: "10", rest: 90, done: false },
+              { type: "work", label: "组2", weight: "25", reps: "9", rest: 90, done: false },
+              { type: "work", label: "组3", weight: "25", reps: "8", rest: 0, done: false }
+            ]
+          }
+        ]
+      }
+    };
+
+    const STORAGE_KEY = "gym_workout_tracker_v3";
+    const LEGACY_KEYS = ["gym_workout_tracker_v2", "gym_workout_tracker_v1"];
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+
+        // 自动迁移旧版历史记录
+        let migratedHistory = [];
+        for (const oldKey of LEGACY_KEYS) {
+          const oldRaw = localStorage.getItem(oldKey);
+          if (oldRaw) {
+            const parsed = JSON.parse(oldRaw);
+            if (Array.isArray(parsed.history) && parsed.history.length > 0) {
+              migratedHistory = parsed.history;
+              break;
+            }
+          }
+        }
+        return {
+          activeTab: "chest",
+          activePlan: "chest",
+          status: "idle",
+          startTs: null,
+          accumulatedMs: 0,
+          restEndTs: null,
+          restFinishedNotified: false,
+          restNextLabel: "",
+          soundEnabled: true,
+          plans: deepClone(DEFAULT_PLANS),
+          history: migratedHistory
+        };
+      } catch (e) {
+        return {
+          activeTab: "chest",
+          activePlan: "chest",
+          status: "idle",
+          startTs: null,
+          accumulatedMs: 0,
+          restEndTs: null,
+          restFinishedNotified: false,
+          restNextLabel: "",
+          soundEnabled: true,
+          plans: deepClone(DEFAULT_PLANS),
+          history: []
+        };
+      }
+    }
+
+    function safeSetStorage(data) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+    }
+
+    let state = loadInitialState();
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      } catch (e) {}
+    }
+
+    function playChime() {
+      if (!state.soundEnabled) return;
+      try {
+        ensureAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        [880, 1174.66].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.16);
+          gain.gain.setValueAtTime(0.001, now + i * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.25, now + i * 0.16 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.35);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.16);
+          osc.stop(now + i * 0.16 + 0.36);
+        });
+      } catch (e) {}
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
+
+    function saveState() { safeSetStorage(state); }
+    function getActivePlanObj() { return state.plans[state.activePlan]; }
+    function getExerciseData(ex) { return ex.variants ? ex.variants[ex.selectedVariant || 0] : ex; }
+
+    function formatHMS(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    function formatMS(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      const m = String(Math.floor(s / 60)).padStart(2, "0");
+      const r = String(s % 60).padStart(2, "0");
+      return `${m}:${r}`;
+    }
+
+    function formatRestLabel(sec) {
+      if (!sec || sec <= 0) return "收工";
+      if (sec >= 60 && sec % 60 === 0) return `休${sec / 60}分`;
+      return `休${sec}秒`;
+    }
+
+    function getElapsedMs() {
+      if (state.status === "running" && state.startTs) {
+        return state.accumulatedMs + (Date.now() - state.startTs);
+      }
+      return state.accumulatedMs;
+    }
+
+    function toggleWorkout() {
+      ensureAudio();
+      if (state.status === "idle" || state.status === "paused") {
+        state.status = "running";
+        state.startTs = Date.now();
+      } else if (state.status === "running") {
+        state.accumulatedMs += Date.now() - state.startTs;
+        state.startTs = null;
+        state.status = "paused";
+      }
+      saveState();
+      updateTopbar();
+    }
+
+    function startWorkoutIfIdle() {
+      if (state.status === "idle") {
+        state.status = "running";
+        state.startTs = Date.now();
+        saveState();
+        updateTopbar();
+      }
+    }
+
+    function updateTopbar() {
+      const timerEl = document.getElementById("totalTimer");
+      const labelEl = document.getElementById("workoutStatusLabel");
+      const btn = document.getElementById("startPauseBtn");
+      const finishBtn = document.getElementById("finishBtn");
+
+      timerEl.textContent = formatHMS(getElapsedMs());
+      timerEl.className = "timer-value " + (state.status === "running" ? "running" : state.status === "paused" ? "paused" : "");
+
+      if (state.status === "idle") {
+        labelEl.textContent = "准备开始训练";
+        btn.textContent = "开始训练";
+        btn.className = "btn btn-primary";
+        finishBtn.style.display = "none";
+      } else if (state.status === "running") {
+        labelEl.textContent = `${getActivePlanObj().title.split("（")[0]} · 进行中`;
+        btn.textContent = "暂停";
+        btn.className = "btn btn-warn";
+        finishBtn.style.display = "inline-flex";
+      } else {
+        labelEl.textContent = "已暂停计时";
+        btn.textContent = "继续";
+        btn.className = "btn btn-primary";
+        finishBtn.style.display = "inline-flex";
+      }
+    }
+
+    function startRest(seconds, nextLabel) {
+      if (!seconds || seconds <= 0) { stopRest(); return; }
+      state.restEndTs = Date.now() + seconds * 1000;
+      state.restFinishedNotified = false;
+      state.restNextLabel = nextLabel;
+      saveState();
+      updateRestDock();
+    }
+
+    function adjustRest(deltaSec) {
+      if (!state.restEndTs) return;
+      const base = Math.max(Date.now(), state.restEndTs);
+      state.restEndTs = base + deltaSec * 1000;
+      if (state.restEndTs <= Date.now()) state.restEndTs = Date.now();
+      else state.restFinishedNotified = false;
+      saveState();
+      updateRestDock();
+    }
+
+    function stopRest() {
+      state.restEndTs = null;
+      state.restFinishedNotified = false;
+      saveState();
+      updateRestDock();
+    }
+
+    function updateRestDock() {
+      const dock = document.getElementById("restDock");
+      const title = document.getElementById("restTitle");
+      const next = document.getElementById("restNextLabel");
+      const clock = document.getElementById("restClock");
+      const skipBtn = document.getElementById("skipRestBtn");
+
+      if (!state.restEndTs) {
+        dock.classList.remove("visible", "finished");
+        return;
+      }
+
+      dock.classList.add("visible");
+      const remMs = state.restEndTs - Date.now();
+
+      if (remMs <= 0) {
+        dock.classList.add("finished");
+        title.textContent = "⏰ 休息结束！";
+        next.textContent = state.restNextLabel || "开始下一组吧！";
+        clock.textContent = "00:00";
+        skipBtn.textContent = "知道了，开始！";
+        if (!state.restFinishedNotified) {
+          state.restFinishedNotified = true;
+          saveState();
+          playChime();
+        }
+      } else {
+        dock.classList.remove("finished");
+        title.textContent = "组间休息中";
+        next.textContent = state.restNextLabel || "准备下一组";
+        clock.textContent = formatMS(remMs / 1000);
+        skipBtn.textContent = "跳过 / 提前开始";
+      }
+    }
+
+    function switchTab(tab) {
+      if (tab !== "history" && tab !== state.activePlan) {
+        if (state.status !== "idle") {
+          if (!confirm("当前正在训练计时中，切换到其他训练日将保持计时器，确认切换吗？")) return;
+        }
+        state.activePlan = tab;
+      }
+      state.activeTab = tab;
+      saveState();
+      renderAll();
+    }
+
+    function switchVariant(exIndex, variantIndex) {
+      const plan = getActivePlanObj();
+      plan.exercises[exIndex].selectedVariant = variantIndex;
+      saveState();
+      renderWorkout();
+    }
+
+    function updateSetField(exIndex, setIndex, field, value) {
+      const plan = getActivePlanObj();
+      const exData = getExerciseData(plan.exercises[exIndex]);
+      exData.sets[setIndex][field] = value;
+      saveState();
+    }
+
+    function toggleSetDone(exIndex, setIndex) {
+      ensureAudio();
+      const plan = getActivePlanObj();
+      const exData = getExerciseData(plan.exercises[exIndex]);
+      const setObj = exData.sets[setIndex];
+      setObj.done = !setObj.done;
+
+      if (setObj.done) {
+        startWorkoutIfIdle();
+        let nextLabel = "本项最后一组完成，准备切换动作";
+        if (setIndex + 1 < exData.sets.length) {
+          const nextSet = exData.sets[setIndex + 1];
+          nextLabel = `下一组：${exData.name.replace(/^\d+\.\s*/, "")} ${nextSet.label}（${nextSet.weight}kg × ${nextSet.reps}）`;
+        } else if (exIndex + 1 < plan.exercises.length) {
+          const nextEx = getExerciseData(plan.exercises[exIndex + 1]);
+          nextLabel = `换器械：${nextEx.name}`;
+        } else {
+          nextLabel = "全部组数已完成！可以点右上角「完成」";
+        }
+
+        if (setObj.rest > 0) startRest(setObj.rest, nextLabel);
+        else stopRest();
+      }
+
+      saveState();
+      renderWorkout();
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      if (state.soundEnabled) ensureAudio();
+      saveState();
+      renderProgress();
+    }
+
+    function resetCurrentPlan() {
+      if (!confirm("确定要重置当前课表的完成勾选和计时吗？（不会影响已保存的历史记录）")) return;
+      const key = state.activePlan;
+      state.plans[key] = deepClone(DEFAULT_PLANS[key]);
+      state.status = "idle";
+      state.startTs = null;
+      state.accumulatedMs = 0;
+      state.restEndTs = null;
+      saveState();
+      renderAll();
+    }
+
+    function renderProgress() {
+      const plan = getActivePlanObj();
+      let totalSets = 0;
+      let doneSets = 0;
+      let currentExIndex = plan.exercises.length;
+
+      plan.exercises.forEach((ex, idx) => {
+        const data = getExerciseData(ex);
+        let exDone = 0;
+        data.sets.forEach(s => {
+          totalSets++;
+          if (s.done) { doneSets++; exDone++; }
+        });
+        if (exDone < data.sets.length && currentExIndex === plan.exercises.length) {
+          currentExIndex = idx + 1;
+        }
+      });
+
+      document.getElementById("planTitle").textContent = plan.title;
+      document.getElementById("progressStat").textContent =
+        `第 ${currentExIndex} / ${plan.exercises.length} 个动作 · ${doneSets} / ${totalSets} 组`;
+      const pct = totalSets ? Math.round((doneSets / totalSets) * 100) : 0;
+      document.getElementById("progressFill").style.width = pct + "%";
+      document.getElementById("soundToggleBtn").textContent = state.soundEnabled ? "🔔 提示音：开" : "🔕 提示音：关";
+    }
+
+    function renderWorkout() {
+      renderProgress();
+      const plan = getActivePlanObj();
+      const listEl = document.getElementById("exerciseList");
+      listEl.innerHTML = "";
+
+      plan.exercises.forEach((ex, exIdx) => {
+        const exData = getExerciseData(ex);
+        const doneCount = exData.sets.filter(s => s.done).length;
+        const allDone = doneCount === exData.sets.length;
+
+        const card = document.createElement("div");
+        card.className = "ex-card" + (allDone ? " all-done" : "");
+
+        let variantHtml = "";
+        if (ex.variants) {
+          const btns = ex.variants.map((v, vIdx) =>
+            `<button class="variant-btn ${vIdx === (ex.selectedVariant || 0) ? "active" : ""}" onclick="switchVariant(${exIdx}, ${vIdx})">${v.name.replace(/^\d+\.\s*/, "")}</button>`
+          ).join("");
+          variantHtml = `<div class="variant-switch">${btns}</div>`;
+        }
+
+        const setsHtml = exData.sets.map((s, sIdx) => `
+          <div class="set-row ${s.done ? "done" : ""}">
+            <div class="set-tag ${s.type === "warmup" ? "warmup" : ""}">${s.label}</div>
+            <div class="input-wrap">
+              <input type="text" value="${s.weight}" onchange="updateSetField(${exIdx}, ${sIdx}, 'weight', this.value)" />
+              <span class="input-unit">kg</span>
+            </div>
+            <div class="input-wrap">
+              <input type="text" value="${s.reps}" onchange="updateSetField(${exIdx}, ${sIdx}, 'reps', this.value)" />
+              <span class="input-unit">次</span>
+            </div>
+            <div class="rest-pill">${formatRestLabel(s.rest)}</div>
+            <button class="check-btn" onclick="toggleSetDone(${exIdx}, ${sIdx})">${s.done ? "✓ 已做" : "完成"}</button>
+          </div>
+        `).join("");
+
+        card.innerHTML = `
+          <div class="ex-header">
+            <div class="ex-title-wrap">
+              <div class="ex-index">动作 ${exIdx + 1}</div>
+              <div class="ex-name">${exData.name}</div>
+            </div>
+            <div class="ex-progress-badge">${doneCount} / ${exData.sets.length} 组</div>
+          </div>
+          ${variantHtml}
+          <div class="ex-note">${exData.note}</div>
+          <div class="set-list">${setsHtml}</div>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    function generateLogText() {
+      const plan = getActivePlanObj();
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}-${now.getDate()}`;
+      const elapsedMin = Math.round(getElapsedMs() / 60000);
+      const elapsedFormatted = formatHMS(getElapsedMs());
+
+      const lines = [`${dateStr} ${plan.title.split("（")[0]}（时长 ${elapsedMin}分钟 / ${elapsedFormatted}）`];
+
+      plan.exercises.forEach(ex => {
+        const data = getExerciseData(ex);
+        const doneWork = data.sets.filter(s => s.done && s.type === "work");
+        const doneWarm = data.sets.filter(s => s.done && s.type === "warmup");
+        if (doneWork.length === 0 && doneWarm.length === 0) return;
+
+        const cleanName = data.name.replace(/^\d+\.\s*/, "");
+        const warmText = doneWarm.length ? `热身${doneWarm.map(s => `${s.weight}×${s.reps}`).join("/")}，` : "";
+        const workText = doneWork.map(s => `${s.weight}kg×${s.reps}`).join(" ");
+        lines.push(`${cleanName}：${warmText}${workText}`);
+      });
+
+      return lines.join("\n");
+    }
+
+    function openFinishModal() {
+      const elapsed = formatHMS(getElapsedMs());
+      const plan = getActivePlanObj();
+      let doneSets = 0;
+      plan.exercises.forEach(ex => {
+        doneSets += getExerciseData(ex).sets.filter(s => s.done).length;
+      });
+
+      document.getElementById("finishSummaryText").textContent =
+        `总用时 ${elapsed}，共完成 ${doneSets} 组。你可以直接复制下方日志保存或发给我复盘：`;
+      document.getElementById("logOutput").value = generateLogText();
+      document.getElementById("finishModal").classList.add("open");
+    }
+
+    function closeFinishModal() {
+      document.getElementById("finishModal").classList.remove("open");
+    }
+
+    function copyLog() {
+      const textarea = document.getElementById("logOutput");
+      textarea.select();
+      textarea.setSelectionRange(0, 99999);
+      try {
+        navigator.clipboard.writeText(textarea.value);
+        alert("已复制到剪贴板！");
+      } catch (e) {
+        document.execCommand("copy");
+        alert("已复制！");
+      }
+    }
+
+    function saveAndReset() {
+      const plan = getActivePlanObj();
+      const now = new Date();
+      const record = {
+        id: Date.now(),
+        date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`,
+        title: plan.title.split("（")[0],
+        duration: formatHMS(getElapsedMs()),
+        log: generateLogText()
+      };
+      state.history.unshift(record);
+
+      plan.exercises.forEach(ex => {
+        if (ex.variants) ex.variants.forEach(v => v.sets.forEach(s => s.done = false));
+        else ex.sets.forEach(s => s.done = false);
+      });
+
+      state.status = "idle";
+      state.startTs = null;
+      state.accumulatedMs = 0;
+      state.restEndTs = null;
+      state.activeTab = "history";
+      saveState();
+      closeFinishModal();
+      renderAll();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById("historyList");
+      if (!state.history || state.history.length === 0) {
+        list.innerHTML = `<div class="history-card" style="text-align:center; color:var(--muted);">暂无已保存的训练记录，完成一次训练后点击右上角「完成」即可保存。</div>`;
+        return;
+      }
+      list.innerHTML = state.history.map((item, idx) => `
+        <div class="history-card">
+          <div class="history-top">
+            <span class="history-title">${item.title} · ${item.date}</span>
+            <span class="history-meta">⏱ ${item.duration}</span>
+          </div>
+          <div class="history-log">${item.log}</div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button class="btn btn-ghost btn-sm" onclick="copyHistoryItem(${idx})">复制日志</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function copyHistoryItem(idx) {
+      const text = state.history[idx].log;
+      try {
+        navigator.clipboard.writeText(text);
+        alert("已复制！");
+      } catch (e) { alert(text); }
+    }
+
+    function exportBackup() {
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        history: state.history,
+        plans: state.plans
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `gym-backup-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function triggerImport() {
+      document.getElementById("importFileInput").click();
+    }
+
+    function handleImportFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.history)) {
+            alert("备份文件格式不正确");
+            return;
+          }
+          const existingIds = new Set(state.history.map(h => h.id));
+          const merged = [...state.history];
+          parsed.history.forEach(item => {
+            if (!existingIds.has(item.id)) merged.push(item);
+          });
+          merged.sort((a, b) => (b.id || 0) - (a.id || 0));
+          state.history = merged;
+          if (parsed.plans && confirm("是否同时恢复备份里的自定义重量设置？")) {
+            state.plans = parsed.plans;
+          }
+          saveState();
+          renderAll();
+          alert(`导入成功！当前共有 ${state.history.length} 条训练记录。`);
+        } catch (err) {
+          alert("读取备份文件失败，请确认选择的是导出的 .json 文件");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    function clearHistory() {
+      if (!confirm("确定清空所有历史训练记录吗？建议先点「导出备份文件」再清空。")) return;
+      state.history = [];
+      saveState();
+      renderHistory();
+    }
+
+    function renderAll() {
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
+      });
+
+      const isHistory = state.activeTab === "history";
+      document.getElementById("workoutView").style.display = isHistory ? "none" : "block";
+      document.getElementById("historyView").style.display = isHistory ? "block" : "none";
+
+      if (isHistory) renderHistory();
+      else renderWorkout();
+
+      updateTopbar();
+      updateRestDock();
+    }
+
+    setInterval(() => {
+      if (state.status === "running") {
+        document.getElementById("totalTimer").textContent = formatHMS(getElapsedMs());
+      }
+      if (state.restEndTs) updateRestDock();
+    }, 250);
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        updateTopbar();
+        updateRestDock();
+      }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
